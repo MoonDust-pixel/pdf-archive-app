@@ -1,0 +1,22 @@
+# 构建产物（PyInstaller）
+build/
+build_old_*/
+dist/
+dist_old_*/
+*.spec
+*.spec.old_*
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 用户数据（归档数据与业务文件，不提交）
+原始件/
+成册/
+应用数据.json
+
+# 测试/演示输出
+tests/output/
+demo/output/
+*.log
