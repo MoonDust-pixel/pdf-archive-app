@@ -16,6 +16,7 @@ DATA_FILE = "应用数据.json"
 RAW_DIR = "原始件"
 BOOK_DIR = "成册"
 BOOK_NAME = "归档总册.pdf"
+DATA_VERSION = 1  # 数据文件格式版本，未来结构升级时用于迁移
 
 
 def _last_seg(number):
@@ -149,12 +150,16 @@ class AppData:
 
     # ---------- 持久化 ----------
     def to_dict(self):
-        return {"root": self.root, "materials": [m.to_dict() for m in self.materials]}
+        return {"version": DATA_VERSION, "root": self.root,
+                "materials": [m.to_dict() for m in self.materials]}
 
     def save(self):
         os.makedirs(self.root, exist_ok=True)
-        with open(self.data_path, "w", encoding="utf-8") as f:
+        # 原子写：先写临时文件再替换，避免崩溃损坏既有数据
+        tmp = self.data_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
             json.dump(self.to_dict(), f, ensure_ascii=False, indent=2)
+        os.replace(tmp, self.data_path)
 
     @classmethod
     def load(cls, root):
@@ -163,20 +168,24 @@ class AppData:
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
                 d = json.load(f)
-            if "root" in d:
-                data.root = d["root"]
-            for m in d.get("materials", []):
+            # 以传入目录为准：无视 json 里可能过期的绝对 root
+            # （项目被移动/拷贝后，旧路径会指向错误位置）
+            for m in d.get("materials", []) or []:
                 data.materials.append(MaterialNode.from_dict(m))
         return data
 
     @classmethod
     def import_from(cls, json_path):
-        """从指定 应用数据.json 恢复数据（科目树 + 根目录），用于换目录/升级软件后恢复。"""
+        """从指定 应用数据.json 恢复数据（科目树）。
+
+        根目录以 json 所在目录为准（原始件/成册 与其同级），
+        避免恢复后仍指向旧的绝对路径。
+        """
         with open(json_path, encoding="utf-8") as f:
             d = json.load(f)
-        root = d.get("root") or os.path.dirname(os.path.abspath(json_path))
+        root = os.path.dirname(os.path.abspath(json_path))
         data = cls(root)
-        data.materials = [MaterialNode.from_dict(m) for m in d.get("materials", [])]
+        data.materials = [MaterialNode.from_dict(m) for m in d.get("materials", []) or []]
         return data
 
     # ---------- 路径 ----------

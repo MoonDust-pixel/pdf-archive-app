@@ -11,6 +11,26 @@ from .ui.dialogs import AccountPickerDialog
 from .ui.main_window import MainWindow
 
 DEFAULT_ROOT = "E:/黄宇斌/项目文件整理"
+_ORG_NAME = "MoonDust"
+_APP_NAME = "PDF归档整理"
+_ROOT_KEY = "archive/root"
+
+
+def _get_root():
+    """获取应用根目录：环境变量 PDF_ARCHIVE_ROOT > QSettings > 默认值。"""
+    env = os.environ.get("PDF_ARCHIVE_ROOT")
+    if env and env.strip():
+        return env.strip()
+    from PySide6.QtCore import QSettings
+    saved = QSettings(_ORG_NAME, _APP_NAME).value(_ROOT_KEY, "")
+    if saved and str(saved).strip():
+        return str(saved).strip()
+    return DEFAULT_ROOT
+
+
+def _remember_root(root):
+    from PySide6.QtCore import QSettings
+    QSettings(_ORG_NAME, _APP_NAME).setValue(_ROOT_KEY, root)
 
 _CJK_FONTS = [
     "C:/Windows/Fonts/msyh.ttc",
@@ -59,9 +79,12 @@ def _pick_data(root):
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("PDF归档整理")
+    app.setOrganizationName("MoonDust")
     _setup_cjk_font(app)
 
-    data = _pick_data(DEFAULT_ROOT)
+    root = _get_root()
+    data = _pick_data(root)
+    _remember_root(os.path.normpath(root))  # 首次运行记录，后续可直接改
     win = MainWindow(data)
     win.show()
     sys.exit(app.exec())

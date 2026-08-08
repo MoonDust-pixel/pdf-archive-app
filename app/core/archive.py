@@ -30,28 +30,28 @@ def _unique_dst(raw_dir, name):
 def archive_files(data, doc_node, file_paths):
     """把 file_paths 归档到 doc_node 科目。
 
-    返回 (archived, duplicates)：
+    返回 (archived, skipped)：
       archived   [归档后的绝对路径]
-      duplicates [{file, name, size}] 同名同大小跳过
+      skipped    [{file, name, size, reason}] 重复/无效等被跳过的文件
     """
     raw = data.raw_dir_of(doc_node)
     os.makedirs(raw, exist_ok=True)
     existing = _existing_set(raw)
-    archived, duplicates = [], []
+    archived, skipped = [], []
     for fp in file_paths:
         fp = os.path.abspath(fp)
         if not os.path.isfile(fp):
-            duplicates.append({"file": fp, "name": os.path.basename(fp), "size": -1,
-                               "reason": "文件不存在"})
+            skipped.append({"file": fp, "name": os.path.basename(fp), "size": -1,
+                            "reason": "文件不存在"})
             continue
         if not fp.lower().endswith(".pdf"):
-            duplicates.append({"file": fp, "name": os.path.basename(fp), "size": -1,
-                               "reason": "非 PDF"})
+            skipped.append({"file": fp, "name": os.path.basename(fp), "size": -1,
+                            "reason": "非 PDF"})
             continue
         name = os.path.basename(fp)
         size = os.path.getsize(fp)
         if (name, size) in existing:
-            duplicates.append({"file": fp, "name": name, "size": size, "reason": "重复"})
+            skipped.append({"file": fp, "name": name, "size": size, "reason": "重复"})
             continue
         dst = _unique_dst(raw, name)
         shutil.move(fp, dst)
@@ -61,4 +61,4 @@ def archive_files(data, doc_node, file_paths):
         dst_name = os.path.basename(dst)
         if dst_name not in doc_node.files:
             doc_node.files.append(dst_name)
-    return archived, duplicates
+    return archived, skipped

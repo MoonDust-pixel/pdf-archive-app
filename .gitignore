@@ -15,6 +15,7 @@ __pycache__/
 原始件/
 成册/
 应用数据.json
+应用数据.json.tmp
 
 # 测试/演示输出
 tests/output/

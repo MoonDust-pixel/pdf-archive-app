@@ -472,6 +472,7 @@ class MainWindow(QMainWindow):
             self.data.save()
             self._render_file_list()
             self.list.setCurrentRow(j)
+            self.refresh_book_status()  # 顺序影响总册页码，自动重建
 
     def on_move_up(self):
         self._swap(self.list.currentRow(), self.list.currentRow() - 1)
@@ -519,25 +520,25 @@ class MainWindow(QMainWindow):
     def _do_archive(self, file_paths, doc_node):
         if not file_paths or doc_node is None:
             return
-        archived, duplicates = archive_files(self.data, doc_node, file_paths)
+        archived, skipped = archive_files(self.data, doc_node, file_paths)
         self.data.save()
         target = self.data.display_of(d=doc_node)
-        if archived and duplicates:
-            DupReportDialog(duplicates, self).exec()
+        if archived and skipped:
+            DupReportDialog(skipped, self).exec()
             info(self, "归档成功（部分）",
                  f"成功归档 {len(archived)} 份文件到「{target}」\n"
-                 f"重复/无效 {len(duplicates)} 份（已跳过，详见重复清单）")
+                 f"跳过 {len(skipped)} 份（重复/无效，详见跳过清单）")
         elif archived:
             info(self, "归档成功",
                  f"成功归档 {len(archived)} 份文件到「{target}」")
-        elif duplicates:
-            DupReportDialog(duplicates, self).exec()
+        elif skipped:
+            DupReportDialog(skipped, self).exec()
             info(self, "未归档",
                  f"没有新文件归档到「{target}」\n"
-                 f"{len(duplicates)} 份文件重复或无效（已跳过）")
+                 f"{len(skipped)} 份文件重复或无效（已跳过）")
         self.statusBar().showMessage(
             f"归档成功 {len(archived)} 份 -> {target}"
-            + (f"（重复 {len(duplicates)} 份）" if duplicates else ""))
+            + (f"（跳过 {len(skipped)} 份）" if skipped else ""))
         self.refresh_tree()
         self._render_file_list()
         self.refresh_book_status()
@@ -700,6 +701,7 @@ class MainWindow(QMainWindow):
             self._remove_node(node)
             self.data.save()
             self.refresh_tree()
+            self.refresh_book_status()  # 删除科目影响总册目录，自动重建
 
     def _remove_node(self, node):
         if hasattr(node, "companies"):
@@ -735,8 +737,6 @@ class MainWindow(QMainWindow):
         try:
             stats = build_book(self.data)
             self.statusBar().showMessage(
-                f"总栏：{stats['book']} ｜ 共 {stats['pages']} 页 ｜ 科目 {stats['entries']} 个 ｜ 文件 {stats['files']} 个 ｜ 已生成"
-                if False else
                 f"总册：{stats['book']} ｜ 共 {stats['pages']} 页 ｜ 科目 {stats['entries']} 个 ｜ 文件 {stats['files']} 个 ｜ 已生成")
             return stats
         except Exception as e:  # noqa: BLE001
@@ -745,11 +745,12 @@ class MainWindow(QMainWindow):
     def on_settings(self):
         dlg = SettingsDialog(self.data, self)
         if dlg.exec():
+            root_before = self.data.root
             new_root = dlg.root()
-            imported = False
             if dlg.import_path:
-                imported = self._import_appdata(dlg.import_path)
-            if new_root and new_root != self.data.root:
+                self._import_appdata(dlg.import_path)
+                # 导入会加载 json 里的 root；避免下面用旧文本再次切换覆盖
+            if new_root and new_root != root_before:
                 self._switch_root(new_root)
                 self.data.save()
                 self.refresh_tree()

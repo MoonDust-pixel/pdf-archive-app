@@ -65,7 +65,10 @@ class SubjectPickerDialog(QDialog):
 
     def _on_ok(self):
         item = self.tree.currentItem()
-        node = item.data(0, Qt.UserRole) if item else None
+        if item is None:
+            QMessageBox.information(self, "提示", "请先选择科目。")
+            return
+        node = item.data(0, Qt.UserRole)
         if not isinstance(node, DocTypeNode):
             QMessageBox.information(self, "提示", "请选择叶子科目（单据类型）。")
             return
@@ -77,16 +80,16 @@ class SubjectPickerDialog(QDialog):
 
 
 class DupReportDialog(QDialog):
-    """重复文件清单。"""
+    """已跳过文件清单（重复/无效等）。"""
 
-    def __init__(self, duplicates, parent=None):
+    def __init__(self, skipped, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("重复文件（已跳过）")
+        self.setWindowTitle("已跳过的文件")
         self.resize(520, 360)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(f"以下 {len(duplicates)} 个文件与归档目录中已有文件重复（文件名+大小一致），已跳过："))
+        layout.addWidget(QLabel(f"以下 {len(skipped)} 个文件被跳过（重复/非PDF/无效）："))
         lst = QListWidget()
-        for d in duplicates:
+        for d in skipped:
             reason = d.get("reason", "重复")
             lst.addItem(f"{d['name']}  [{reason}]  <- {d['file']}")
         layout.addWidget(lst)
